@@ -1,3 +1,5 @@
+import os
+import urllib.request
 import streamlit as st
 import tensorflow as tf
 import numpy as np
@@ -8,20 +10,15 @@ st.set_page_config(page_title="Klasifikasi Uang Rupiah", page_icon="💵", layou
 st.title("💵 Klasifikasi Nominal Uang Kertas Rupiah")
 st.write("Upload foto atau ambil lewat kamera uang kertas Rupiah emisi 2022 untuk mendeteksi nominalnya.")
 
-# Sidebar pengaturan threshold
-st.sidebar.header("⚙️ Pengaturan Deteksi")
-CONFIDENCE_THRESHOLD = st.sidebar.slider(
-    "Minimal Keyakinan (%)",
-    min_value=50,
-    max_value=95,
-    value=80,
-    step=5,
-    help="Jika keyakinan model di bawah angka ini, gambar dianggap bukan uang kertas Rupiah."
-)
+MODEL_PATH = "model_rupiah.keras"
+MODEL_URL = "https://github.com/nurzahronazwa/klasifikasi-rupiah-cnn/releases/download/v1.0/model_rupiah.keras"
 
 @st.cache_resource
 def load_model():
-    return tf.keras.models.load_model("model_rupiah.keras")
+    if not os.path.exists(MODEL_PATH):
+        with st.spinner("Mengunduh model dari GitHub Releases (hanya sekali)..."):
+            urllib.request.urlretrieve(MODEL_URL, MODEL_PATH)
+    return tf.keras.models.load_model(MODEL_PATH)
 
 model = load_model()
 
@@ -37,7 +34,7 @@ LABEL_MAP = {
     '100 k': 'Rp100.000'
 }
 
-# Tambahan fitur kamera + tetap bisa upload file
+# Fitur kamera + tetap bisa upload file
 kamera = st.camera_input("Ambil foto lewat kamera (opsional)")
 uploaded_file = st.file_uploader("Atau pilih foto uang kertas (JPG/JPEG/PNG)", type=["jpg", "jpeg", "png"])
 
@@ -60,14 +57,7 @@ if sumber is not None:
             pred_class = CLASS_NAMES[idx]
             confidence = float(preds[idx] * 100)
 
-        if confidence < CONFIDENCE_THRESHOLD:
-            st.warning(
-                f"⚠️ **Objek tidak terdeteksi sebagai uang kertas Rupiah.**\n\n"
-                f"Tingkat kemiripan tertinggi hanya **{confidence:.2f}%** "
-                f"(di bawah batas minimal **{CONFIDENCE_THRESHOLD}%**)."
-            )
-        else:
-            st.success(f"✅ **Hasil Prediksi: {LABEL_MAP[pred_class]}** (Keyakinan: {confidence:.2f}%)")
+        st.success(f"✅ **Hasil Prediksi: {LABEL_MAP[pred_class]}** (Keyakinan: {confidence:.2f}%)")
 
         with st.expander("Lihat detail probabilitas semua kelas"):
             sorted_idx = np.argsort(preds)[::-1]
